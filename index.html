@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ISIP Archives</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root{
+    --bg:#f5f5f7;
+    --panel:#ffffff;
+    --panel-2:#fbfbfd;
+    --border: rgba(0,0,0,0.08);
+    --border-strong: rgba(0,0,0,0.14);
+    --text:#1d1d1f;
+    --text-dim:#6e6e73;
+    --accent:#0071e3;
+    --accent-dark:#0059b3;
+    --danger:#ff3b30;
+    --warn:#ff9500;
+    --radius-lg:18px;
+    --radius-md:12px;
+    --radius-sm:8px;
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.06);
+    --shadow-md: 0 6px 20px rgba(0,0,0,0.09);
+    --shadow-lg: 0 20px 60px rgba(0,0,0,0.22);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI",Inter,sans-serif;
+    min-height:100vh; -webkit-font-smoothing:antialiased;}
+  .mono{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;}
+  button{font-family:inherit;cursor:pointer;}
+  ::selection{background:var(--accent);color:#fff;}
+  a{color:var(--accent);}
+
+  #app{max-width:1180px;margin:0 auto;padding:0 24px 90px;position:relative;}
+
+  .topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:16px;
+    padding:16px 24px;margin:0 -24px 28px;background:rgba(245,245,247,0.78);backdrop-filter:blur(20px) saturate(180%);
+    -webkit-backdrop-filter:blur(20px) saturate(180%);border-bottom:1px solid var(--border);}
+  .brand h1{font-size:20px;margin:0;font-weight:600;letter-spacing:-0.02em;}
+
+  .avatar{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;color:#fff;flex:none;letter-spacing:0;}
+  .profile-btn{display:flex;align-items:center;gap:9px;background:rgba(0,0,0,0.04);border:none;padding:5px 14px 5px 5px;border-radius:980px;color:var(--text);position:relative;}
+  .profile-btn:hover{background:rgba(0,0,0,0.07);}
+  .profile-btn .name{font-size:13px;font-weight:500;}
+  .profile-btn .caret{font-size:9px;color:var(--text-dim);}
+  .profile-panel{position:absolute;top:56px;right:24px;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-md);width:260px;z-index:60;box-shadow:var(--shadow-lg);overflow:hidden;}
+  .profile-panel .label{font-size:11px;letter-spacing:0.03em;color:var(--text-dim);padding:12px 16px 6px;font-weight:600;text-transform:uppercase;}
+  .profile-row{display:flex;align-items:center;gap:10px;padding:9px 16px;border-top:1px solid var(--border);}
+  .profile-row:first-of-type{border-top:none;}
+  .profile-row button.select-row{flex:1;display:flex;align-items:center;gap:10px;background:none;border:none;color:var(--text);text-align:left;padding:0;font-size:13.5px;}
+  .profile-row.active{background:rgba(0,113,227,0.06);}
+  .profile-row .tick{color:var(--accent);font-size:12px;}
+  .panel-action-row{padding:10px 16px;border-top:1px solid var(--border);}
+  .panel-action-row button{width:100%;text-align:center;justify-content:center;}
+  .panel-action-row.signout button{color:var(--danger);background:none;}
+
+  .toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px;}
+  .tabs{display:flex;gap:2px;background:rgba(0,0,0,0.05);border-radius:980px;padding:3px;}
+  .tabs button{background:none;border:none;color:var(--text-dim);font-size:12.5px;font-weight:500;padding:7px 16px;border-radius:980px;}
+  .tabs button.active{background:#fff;color:var(--text);box-shadow:var(--shadow-sm);}
+  .searchsort{display:flex;gap:8px;align-items:center;}
+  .search-input{background:rgba(0,0,0,0.045);border:none;color:var(--text);padding:9px 16px;border-radius:980px;font-size:13px;width:200px;outline:none;}
+  .search-input:focus{background:rgba(0,0,0,0.07);}
+  select.sort-select{background:rgba(0,0,0,0.045);border:none;color:var(--text);padding:9px 12px;border-radius:980px;font-size:13px;outline:none;}
+
+  .stats-line{font-size:12px;color:var(--text-dim);margin-bottom:22px;}
+  .stats-line b{color:var(--text);font-weight:600;}
+
+  .crumbs{display:flex;align-items:center;gap:10px;margin-bottom:18px;font-size:13px;color:var(--text-dim);}
+  .crumbs button{background:none;border:none;color:var(--accent);font-size:13px;padding:0;font-weight:500;}
+  .crumbs button:hover{text-decoration:underline;}
+
+  .albums-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px;}
+  .album-card{position:relative;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;text-align:left;color:var(--text);
+    box-shadow:var(--shadow-sm);transition:box-shadow .2s, transform .2s;}
+  .album-card:hover{box-shadow:var(--shadow-md);transform:translateY(-2px);}
+  .album-cover-btn{display:block;width:100%;border:none;padding:0;background:none;}
+  .album-cover{width:100%;aspect-ratio:4/3;background:var(--panel-2) center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:var(--text-dim);font-size:12px;}
+  .album-meta{padding:12px 14px 14px;}
+  .album-meta .name{font-size:15.5px;font-weight:600;margin:0 0 4px;letter-spacing:-0.01em;}
+  .album-meta .sub{font-size:11.5px;color:var(--text-dim);display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .owner-chip{display:inline-flex;align-items:center;gap:5px;}
+  .owner-chip .dot{width:15px;height:15px;border-radius:50%;font-size:7.5px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;flex:none;}
+  .card-menu-btn{position:absolute;top:8px;right:8px;background:rgba(255,255,255,0.85);backdrop-filter:blur(6px);border:none;color:var(--text);width:26px;height:26px;border-radius:50%;font-size:14px;line-height:1;z-index:2;box-shadow:var(--shadow-sm);}
+  .card-menu{position:absolute;top:38px;right:8px;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius-sm);z-index:5;overflow:hidden;min-width:130px;box-shadow:var(--shadow-md);}
+  .card-menu button{display:block;width:100%;text-align:left;background:none;border:none;color:var(--text);padding:9px 13px;font-size:12.5px;}
+  .card-menu button:hover{background:rgba(0,0,0,0.04);}
+  .card-menu button.danger{color:var(--danger);}
+
+  .new-album{border:1.5px dashed var(--border-strong);background:transparent;border-radius:var(--radius-lg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:180px;color:var(--text-dim);}
+  .new-album:hover{border-color:var(--accent);color:var(--accent);}
+  .new-album .plus{font-size:26px;line-height:1;font-weight:300;}
+
+  .album-header{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:12px;}
+  .album-header h2{font-size:26px;margin:0;font-weight:700;letter-spacing:-0.02em;display:inline-flex;align-items:center;gap:8px;}
+  .album-header .edit-title{background:none;border:none;color:var(--text-dim);font-size:14px;}
+  .album-header .edit-title:hover{color:var(--accent);}
+  .album-header .stat{font-size:12.5px;color:var(--text-dim);margin-top:6px;}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;}
+  .btn{background:rgba(0,0,0,0.05);border:none;color:var(--text);padding:9px 17px;border-radius:980px;font-size:12.5px;font-weight:500;display:inline-flex;align-items:center;gap:6px;}
+  .btn:hover{background:rgba(0,0,0,0.09);}
+  .btn.primary{background:var(--accent);color:#fff;font-weight:600;}
+  .btn.primary:hover{background:var(--accent-dark);}
+  .btn.danger{color:var(--danger);}
+  .btn:disabled{opacity:0.4;cursor:not-allowed;}
+
+  .storagebar-wrap{margin:14px 0 18px;}
+  .storagebar-label{display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-dim);margin-bottom:6px;}
+  .storagebar{height:6px;border-radius:3px;background:rgba(0,0,0,0.07);overflow:hidden;}
+  .storagebar > div{height:100%;background:var(--accent);border-radius:3px;transition:width .3s;}
+  .storagebar.warn > div{background:var(--warn);}
+  .storagebar.full > div{background:var(--danger);}
+
+  .contributors{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px;}
+  .chip{background:rgba(0,0,0,0.045);border:none;color:var(--text-dim);font-size:11.5px;padding:6px 13px;border-radius:980px;display:flex;align-items:center;gap:6px;font-weight:500;}
+  .chip.active{background:var(--accent);color:#fff;}
+
+  .dropzone{border:1.5px dashed var(--border-strong);border-radius:var(--radius-lg);padding:26px;text-align:center;color:var(--text-dim);font-size:13.5px;margin-bottom:20px;transition:border-color .15s,background .15s;}
+  .dropzone.drag{border-color:var(--accent);background:rgba(0,113,227,0.05);}
+  .dropzone b{color:var(--text);}
+  .dropzone input{display:none;}
+  .cap-banner{background:rgba(255,59,48,0.08);color:var(--danger);border-radius:var(--radius-md);padding:10px 14px;font-size:12.5px;margin-bottom:16px;font-weight:500;}
+
+  .sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;}
+  .frame{position:relative;background:var(--panel-2);border-radius:var(--radius-md);aspect-ratio:1/1;overflow:hidden;box-shadow:var(--shadow-sm);}
+  .frame img{width:100%;height:100%;object-fit:cover;display:block;}
+  .frame button.thumbbtn{position:absolute;inset:0;border:none;padding:0;background:none;}
+  .frame .fowner{position:absolute;bottom:6px;right:6px;width:18px;height:18px;border-radius:50%;font-size:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,0.35);}
+  .frame:hover img{opacity:0.9;}
+
+  .queue{display:flex;flex-direction:column;gap:8px;margin-bottom:20px;}
+  .qrow{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text-dim);}
+  .qrow .qname{width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none;}
+  .qbar{flex:1;height:5px;background:rgba(0,0,0,0.07);border-radius:3px;overflow:hidden;}
+  .qbar > div{height:100%;background:var(--accent);width:0%;transition:width .2s;}
+  .qstatus{width:100px;flex:none;text-align:right;}
+
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,0.35);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px;}
+  .lightbox{max-width:920px;width:100%;background:var(--panel);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-lg);}
+  .lb-img-wrap{background:#000;display:flex;align-items:center;justify-content:center;min-height:280px;padding:0;}
+  .lb-img-wrap img{max-width:100%;max-height:64vh;}
+  .lb-info{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;flex-wrap:wrap;gap:10px;}
+  .lb-info .meta{font-size:12.5px;color:var(--text-dim);display:flex;align-items:center;gap:8px;}
+  .lb-info .meta b{color:var(--text);font-weight:600;}
+  .lb-close{position:absolute;top:20px;right:26px;background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:20px;width:34px;height:34px;border-radius:50%;}
+
+  .modal-form{background:var(--panel);border-radius:var(--radius-lg);padding:26px;max-width:380px;width:100%;box-shadow:var(--shadow-lg);}
+  .modal-form h3{margin:0 0 6px;font-size:20px;font-weight:700;letter-spacing:-0.02em;}
+  .modal-form p.hint{font-size:12.5px;color:var(--text-dim);margin:0 0 16px;}
+  .modal-form input[type=text],.modal-form input[type=password]{width:100%;background:rgba(0,0,0,0.045);border:1px solid transparent;color:var(--text);padding:11px 13px;border-radius:var(--radius-sm);font-size:14px;margin-bottom:10px;outline:none;}
+  .modal-form input:focus{background:#fff;border-color:var(--accent);}
+  .modal-form .row{display:flex;gap:8px;justify-content:flex-end;margin-top:6px;}
+  .modal-form .back-link{background:none;border:none;color:var(--accent);font-size:12.5px;padding:0;margin-bottom:10px;}
+  .auth-error{color:var(--danger);font-size:12px;margin:-2px 0 10px;}
+  .gate{min-height:70vh;display:flex;align-items:center;justify-content:center;}
+  .gate-existing{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,0.03);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:14px;}
+
+  .empty{padding:60px 20px;text-align:center;color:var(--text-dim);border:1.5px dashed var(--border-strong);border-radius:var(--radius-lg);}
+  .empty b{color:var(--text);}
+
+  .toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:#1d1d1f;color:#fff;padding:11px 20px;border-radius:980px;font-size:13px;z-index:80;box-shadow:var(--shadow-lg);}
+  .footnote{margin-top:36px;font-size:11.5px;color:var(--text-dim);line-height:1.6;border-top:1px solid var(--border);padding-top:16px;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+const app = document.getElementById('app');
+const AVATAR_COLORS = ['#0071e3','#34c759','#ff9500','#ff2d55','#af52de','#5ac8fa','#ff3b30','#ffcc00'];
+const ALBUM_CAP_BYTES = 15 * 1024 * 1024 * 1024; // 15 GB per album
+
+// ---------- storage helpers ----------
+// shared=true  -> persisted server-side for everyone, via Netlify Blobs (/api/kv function)
+// shared=false -> personal to this browser only (localStorage) — used just for "which profile is signed in here"
+const API = '/api/kv';
+
+async function sGet(key, shared){
+  if(!shared){
+    try{ return localStorage.getItem(key); }catch(e){ return null; }
+  }
+  try{
+    const res = await fetch(`${API}?key=${encodeURIComponent(key)}`);
+    if(res.status === 404) return null;
+    if(!res.ok) return null;
+    const data = await res.json();
+    return data.value;
+  }catch(e){ console.error('storage get failed', key, e); return null; }
+}
+async function sSet(key, value, shared){
+  if(!shared){
+    try{ localStorage.setItem(key, value); return true; }catch(e){ return false; }
+  }
+  try{
+    const res = await fetch(`${API}?key=${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ value })
+    });
+    return res.ok;
+  }catch(e){ console.error('storage set failed', key, e); return false; }
+}
+async function sDelete(key, shared){
+  if(!shared){
+    try{ localStorage.removeItem(key); return true; }catch(e){ return false; }
+  }
+  try{
+    const res = await fetch(`${API}?key=${encodeURIComponent(key)}`, { method: 'DELETE' });
+    return res.ok;
+  }catch(e){ return false; }
+}
+async function getJSON(key, shared, fallback){
+  const v = await sGet(key, shared);
+  if(v === null) return fallback;
+  try{ return JSON.parse(v); }catch(e){ return fallback; }
+}
+async function setJSON(key, obj, shared){ return sSet(key, JSON.stringify(obj), shared); }
+
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function initials(name){ const parts = (name||'?').trim().split(/\s+/); return ((parts[0]||'')[0] + (parts[1]?parts[1][0]:'')).toUpperCase() || '?'; }
+function fmtDate(ts){ return new Date(ts).toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' }); }
+function timeAgo(ts){
+  const s = Math.floor((Date.now()-ts)/1000);
+  if(s < 60) return 'just now';
+  if(s < 3600) return Math.floor(s/60)+'m ago';
+  if(s < 86400) return Math.floor(s/3600)+'h ago';
+  if(s < 604800) return Math.floor(s/86400)+'d ago';
+  return fmtDate(ts);
+}
+function fmtBytes(b){
+  if(!b) return '0 MB';
+  const gb = b/1073741824;
+  if(gb >= 1) return gb.toFixed(2)+' GB';
+  const mb = b/1048576;
+  return mb < 1 ? Math.round(b/1024)+' KB' : mb.toFixed(1)+' MB';
+}
+async function hashPassword(pw){
+  const enc = new TextEncoder().encode('isip-archives::' + pw);
+  const digest = await crypto.subtle.digest('SHA-256', enc);
+  return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function colorFor(id){
+  let hash = 0;
+  for(const ch of id) hash = (hash*31 + ch.charCodeAt(0)) % 997;
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+}
+
+// ---------- state ----------
+let state = {
+  view: 'albums',
+  albums: [],
+  members: [],
+  activeProfile: null,
+  currentAlbumId: null,
+  currentAlbumMeta: null,
+  currentIndex: [],
+  photoFilterUploader: 'all',
+  tab: 'all',
+  search: '',
+  sort: 'recent',
+  toast: null,
+  lightboxId: null,
+  showNewAlbum: false,
+  showProfilePanel: false,
+  showNewProfileForm: false,
+  openCardMenu: null,
+  uploadQueue: [],
+  downloadingAll: false,
+  downloadProgress: 0,
+  renamingAlbumId: null,
+  switchTarget: null,       // {id, name, color, error, busy}
+  gate: { step: 'name', name: '', error: '', matchedMember: null },
+};
+
+function showToast(msg){ state.toast = msg; render(); setTimeout(()=>{ state.toast = null; render(); }, 2600); }
+
+// ---------- image compression ----------
+async function compressImage(file, maxDim, quality){
+  let bitmap;
+  try{ bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch(e){ bitmap = await createImageBitmap(file); }
+  const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+  const w = Math.round(bitmap.width * scale);
+  const h = Math.round(bitmap.height * scale);
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, w, h);
+  const fullDataUrl = canvas.toDataURL('image/jpeg', quality);
+  const tw = 340, th = Math.round(h * (tw / w));
+  const tcanvas = document.createElement('canvas');
+  tcanvas.width = tw; tcanvas.height = th;
+  tcanvas.getContext('2d').drawImage(canvas, 0, 0, tw, th);
+  const thumbDataUrl = tcanvas.toDataURL('image/jpeg', 0.72);
+  bitmap.close && bitmap.close();
+  return { fullDataUrl, thumbDataUrl, width: w, height: h, sizeBytes: Math.round(fullDataUrl.length * 0.75) };
+}
+
+// ---------- profiles / accounts ----------
+async function loadMembers(){ state.members = await getJSON('members:list', true, []); }
+
+async function ensureActiveProfile(){
+  const savedId = await sGet('active-profile-id', false);
+  if(savedId){
+    const found = state.members.find(m => m.id === savedId);
+    if(found){ state.activeProfile = found; return; }
+  }
+  state.activeProfile = null;
+}
+async function createProfile(name, passHash){
+  const id = uid();
+  const profile = { id, name, passHash, color: AVATAR_COLORS[state.members.length % AVATAR_COLORS.length], createdAt: Date.now() };
+  state.members = [...state.members, profile];
+  await setJSON('members:list', state.members, true);
+  return profile;
+}
+async function setActiveProfile(profile){
+  state.activeProfile = profile;
+  await sSet('active-profile-id', profile.id, false);
+}
+async function signOut(){
+  state.activeProfile = null;
+  await sDelete('active-profile-id', false);
+  state.gate = { step:'name', name:'', error:'', matchedMember:null };
+  render();
+}
+function findMemberByName(name){
+  const n = name.trim().toLowerCase();
+  return state.members.find(m => m.name.trim().toLowerCase() === n);
+}
+
+// ---------- albums / photos ----------
+async function loadAlbums(){ state.albums = await getJSON('albums:list', true, []); }
+
+async function loadAlbum(albumId){
+  state.currentAlbumId = albumId;
+  state.currentAlbumMeta = state.albums.find(a => a.id === albumId) || null;
+  state.currentIndex = await getJSON(`album:${albumId}:index`, true, []);
+  state.photoFilterUploader = 'all';
+}
+
+async function createAlbum(name){
+  const id = uid();
+  const meta = {
+    id, name, createdAt: Date.now(), updatedAt: Date.now(), count: 0, cover: null, totalBytes: 0,
+    ownerId: state.activeProfile.id, ownerName: state.activeProfile.name, ownerColor: state.activeProfile.color
+  };
+  state.albums = [meta, ...state.albums];
+  await setJSON('albums:list', state.albums, true);
+  await setJSON(`album:${id}:index`, [], true);
+  return id;
+}
+
+async function renameAlbum(albumId, newName){
+  const meta = state.albums.find(a => a.id === albumId);
+  if(!meta) return;
+  meta.name = newName;
+  await setJSON('albums:list', state.albums, true);
+  if(state.currentAlbumMeta && state.currentAlbumMeta.id === albumId) state.currentAlbumMeta = meta;
+}
+
+async function deleteAlbum(albumId){
+  const idx = await getJSON(`album:${albumId}:index`, true, []);
+  for(const p of idx){ await sDelete(`photo:${p.id}`, true); }
+  await sDelete(`album:${albumId}:index`, true);
+  state.albums = state.albums.filter(a => a.id !== albumId);
+  await setJSON('albums:list', state.albums, true);
+}
+
+async function addPhotosToAlbum(albumId, files){
+  state.uploadQueue = files.map(f => ({ name: f.name, progress: 0, status: 'waiting' }));
+  render();
+
+  const index = await getJSON(`album:${albumId}:index`, true, []);
+  const albumMeta = state.albums.find(a => a.id === albumId);
+  let runningTotal = albumMeta ? (albumMeta.totalBytes || 0) : 0;
+  let addedCover = null, skippedForCap = 0;
+  const who = state.activeProfile;
+
+  for(let i = 0; i < files.length; i++){
+    const file = files[i];
+    state.uploadQueue[i].status = 'compressing'; render();
+    try{
+      const { fullDataUrl, thumbDataUrl, width, height, sizeBytes } = await compressImage(file, 2000, 0.85);
+
+      if(runningTotal + sizeBytes > ALBUM_CAP_BYTES){
+        state.uploadQueue[i].status = 'album full — skipped';
+        skippedForCap++;
+        render();
+        continue;
+      }
+
+      state.uploadQueue[i].progress = 60; render();
+      const photoId = uid();
+      const ok = await setJSON(`photo:${photoId}`, {
+        dataUrl: fullDataUrl, filename: file.name, width, height,
+        uploaderId: who.id, uploader: who.name, ts: Date.now(), sizeBytes
+      }, true);
+      if(!ok){ state.uploadQueue[i].status = 'too large — skipped'; render(); continue; }
+
+      index.push({ id: photoId, thumb: thumbDataUrl, filename: file.name, uploaderId: who.id, uploader: who.name, ts: Date.now(), sizeBytes });
+      if(!addedCover) addedCover = thumbDataUrl;
+      runningTotal += sizeBytes;
+      state.uploadQueue[i].progress = 100; state.uploadQueue[i].status = 'done'; render();
+    }catch(e){ state.uploadQueue[i].status = 'failed'; render(); }
+  }
+
+  await setJSON(`album:${albumId}:index`, index, true);
+  state.currentIndex = index;
+
+  if(albumMeta){
+    albumMeta.count = index.length;
+    albumMeta.updatedAt = Date.now();
+    albumMeta.totalBytes = runningTotal;
+    if(addedCover && !albumMeta.cover) albumMeta.cover = addedCover;
+    await setJSON('albums:list', state.albums, true);
+  }
+  if(skippedForCap > 0) showToast(`${skippedForCap} photo${skippedForCap===1?'':'s'} skipped — album is at its 15 GB limit.`);
+  setTimeout(()=>{ state.uploadQueue = []; render(); }, 1400);
+}
+
+async function deletePhoto(albumId, photoId){
+  const photo = state.currentIndex.find(p => p.id === photoId);
+  await sDelete(`photo:${photoId}`, true);
+  state.currentIndex = state.currentIndex.filter(p => p.id !== photoId);
+  await setJSON(`album:${albumId}:index`, state.currentIndex, true);
+  const albumMeta = state.albums.find(a => a.id === albumId);
+  if(albumMeta){
+    albumMeta.count = state.currentIndex.length;
+    albumMeta.totalBytes = Math.max(0, (albumMeta.totalBytes||0) - (photo ? photo.sizeBytes||0 : 0));
+    await setJSON('albums:list', state.albums, true);
+  }
+  state.lightboxId = null;
+  render();
+}
+
+async function downloadPhoto(photo){
+  const full = await getJSON(`photo:${photo.id}`, true, null);
+  if(!full){ showToast('Could not load full-quality photo.'); return; }
+  const a = document.createElement('a');
+  a.href = full.dataUrl; a.download = photo.filename || 'photo.jpg'; a.click();
+}
+
+async function downloadAllAsZip(){
+  const photos = filteredCurrentPhotos();
+  if(photos.length === 0) return;
+  state.downloadingAll = true; state.downloadProgress = 0; render();
+  const zip = new JSZip();
+  const usedNames = new Set();
+  for(let i = 0; i < photos.length; i++){
+    const p = photos[i];
+    const full = await getJSON(`photo:${p.id}`, true, null);
+    if(full){
+      let name = p.filename || `photo_${i+1}.jpg`;
+      if(usedNames.has(name)) name = `${i+1}_${name}`;
+      usedNames.add(name);
+      zip.file(name, full.dataUrl.split(',')[1], { base64: true });
+    }
+    state.downloadProgress = Math.round(((i+1)/photos.length) * 100); render();
+    await new Promise(r => setTimeout(r, 40));
+  }
+  const blob = await zip.generateAsync({ type: 'blob' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `${(state.currentAlbumMeta && state.currentAlbumMeta.name) || 'album'}.zip`; a.click();
+  URL.revokeObjectURL(url);
+  state.downloadingAll = false; state.downloadProgress = 0; render();
+}
+
+function filteredCurrentPhotos(){
+  if(state.photoFilterUploader === 'all') return state.currentIndex;
+  return state.currentIndex.filter(p => p.uploaderId === state.photoFilterUploader);
+}
+
+function visibleAlbums(){
+  let list = [...state.albums];
+  if(state.tab === 'mine' && state.activeProfile) list = list.filter(a => a.ownerId === state.activeProfile.id);
+  if(state.search.trim()) list = list.filter(a => a.name.toLowerCase().includes(state.search.trim().toLowerCase()));
+  if(state.sort === 'name') list.sort((a,b)=>a.name.localeCompare(b.name));
+  else if(state.sort === 'count') list.sort((a,b)=>(b.count||0)-(a.count||0));
+  else list.sort((a,b)=>(b.updatedAt||b.createdAt)-(a.updatedAt||a.createdAt));
+  return list;
+}
+
+// ---------- render ----------
+function avatarHtml(name, color, size){
+  size = size || 34;
+  return `<div class="avatar" style="width:${size}px;height:${size}px;background:${color};font-size:${Math.round(size*0.36)}px">${initials(name)}</div>`;
+}
+
+function renderProfileGate(){
+  const g = state.gate;
+  if(g.step === 'name'){
+    return `
+      <div class="gate">
+        <div class="modal-form" style="max-width:380px;">
+          <h3>Welcome to ISIP Archives</h3>
+          <p class="hint">Enter your name to sign in, or create an account if you're new.</p>
+          <input type="text" id="gateNameInput" placeholder="Your name" value="${escapeHtml(g.name)}" autofocus />
+          ${g.error ? `<div class="auth-error">${escapeHtml(g.error)}</div>` : ''}
+          <div class="row"><button class="btn primary" id="gateContinueBtn">Continue</button></div>
+        </div>
+      </div>
+    `;
+  }
+  if(g.step === 'password'){
+    const m = g.matchedMember;
+    return `
+      <div class="gate">
+        <div class="modal-form" style="max-width:380px;">
+          <button class="back-link" id="gateBackBtn">← back</button>
+          <h3>Welcome back</h3>
+          <div class="gate-existing">${avatarHtml(m.name, m.color, 32)}<span style="font-size:14px;font-weight:500;">${escapeHtml(m.name)}</span></div>
+          <input type="password" id="gatePasswordInput" placeholder="Password" autofocus />
+          ${g.error ? `<div class="auth-error">${escapeHtml(g.error)}</div>` : ''}
+          <div class="row"><button class="btn primary" id="gateSignInBtn">Sign in</button></div>
+        </div>
+      </div>
+    `;
+  }
+  // step 'create'
+  return `
+    <div class="gate">
+      <div class="modal-form" style="max-width:380px;">
+        <button class="back-link" id="gateBackBtn">← back</button>
+        <h3>Create your account</h3>
+        <p class="hint">"${escapeHtml(state.gate.name)}" is a new name. Set a password so it's yours from now on.</p>
+        <input type="password" id="gateNewPasswordInput" placeholder="Password (min. 4 characters)" autofocus />
+        <input type="password" id="gateConfirmPasswordInput" placeholder="Confirm password" />
+        ${g.error ? `<div class="auth-error">${escapeHtml(g.error)}</div>` : ''}
+        <div class="row"><button class="btn primary" id="gateCreateBtn">Create account</button></div>
+      </div>
+    </div>
+  `;
+}
+
+function renderSwitchAuthModal(){
+  const t = state.switchTarget;
+  if(!t) return '';
+  return `
+    <div class="overlay" id="switchOverlay">
+      <div class="modal-form">
+        <h3>Sign in as ${escapeHtml(t.name)}</h3>
+        <p class="hint">Enter their password to switch profiles.</p>
+        <input type="password" id="switchPasswordInput" placeholder="Password" autofocus />
+        ${t.error ? `<div class="auth-error">${escapeHtml(t.error)}</div>` : ''}
+        <div class="row">
+          <button class="btn" id="cancelSwitchBtn">Cancel</button>
+          <button class="btn primary" id="confirmSwitchBtn">Sign in</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderProfilePanel(){
+  if(!state.showProfilePanel) return '';
+  const rows = state.members.map(m => `
+    <div class="profile-row ${state.activeProfile && m.id===state.activeProfile.id ? 'active':''}">
+      <button class="select-row" data-switch-profile="${m.id}">
+        ${avatarHtml(m.name, m.color, 26)}
+        <span>${escapeHtml(m.name)}</span>
+      </button>
+      ${state.activeProfile && m.id===state.activeProfile.id ? '<span class="tick">●</span>' : ''}
+    </div>
+  `).join('');
+  return `
+    <div class="profile-panel">
+      <div class="label">Switch profile</div>
+      ${rows}
+      ${state.showNewProfileForm ? `
+        <div class="panel-action-row">
+          <input type="text" id="newProfileName" placeholder="Name" style="width:100%;margin-bottom:8px;padding:8px 10px;border-radius:8px;border:none;background:rgba(0,0,0,0.045);font-size:13px;" autofocus />
+          <input type="password" id="newProfilePassword" placeholder="Password" style="width:100%;margin-bottom:8px;padding:8px 10px;border-radius:8px;border:none;background:rgba(0,0,0,0.045);font-size:13px;" />
+          ${state.newProfileError ? `<div class="auth-error">${escapeHtml(state.newProfileError)}</div>` : ''}
+          <div class="row">
+            <button class="btn" id="cancelNewProfile" style="padding:6px 12px;">Cancel</button>
+            <button class="btn primary" id="confirmNewProfile" style="padding:6px 12px;">Add</button>
+          </div>
+        </div>
+      ` : `<div class="panel-action-row"><button class="btn" id="showNewProfileForm">+ Add contributor</button></div>`}
+      <div class="panel-action-row signout"><button class="btn" id="signOutBtn">Sign out</button></div>
+    </div>
+  `;
+}
+
+function renderAlbumsView(){
+  const list = visibleAlbums();
+  const totalPhotos = state.albums.reduce((s,a)=>s+(a.count||0),0);
+  const totalBytes = state.albums.reduce((s,a)=>s+(a.totalBytes||0),0);
+
+  const cards = list.map(a => `
+    <div class="album-card">
+      <button class="card-menu-btn" data-toggle-menu="${a.id}">⋮</button>
+      ${state.openCardMenu === a.id ? `
+        <div class="card-menu">
+          ${state.activeProfile && a.ownerId===state.activeProfile.id ? `
+            <button data-rename-album="${a.id}">Rename</button>
+            <button class="danger" data-delete-album="${a.id}">Delete album</button>
+          ` : `<button disabled style="color:var(--text-dim);">Owned by ${escapeHtml(a.ownerName)}</button>`}
+        </div>
+      ` : ''}
+      <button class="album-cover-btn" data-open-album="${a.id}">
+        <div class="album-cover" style="${a.cover ? `background-image:url(${a.cover})` : ''}">${a.cover ? '' : 'No cover yet'}</div>
+      </button>
+      <div class="album-meta">
+        <p class="name">${escapeHtml(a.name)}</p>
+        <p class="sub">
+          <span class="owner-chip"><span class="dot" style="background:${a.ownerColor||'#888'}">${initials(a.ownerName)}</span>${escapeHtml(a.ownerName||'')}</span>
+          · ${a.count || 0} photo${a.count===1?'':'s'} · ${timeAgo(a.updatedAt||a.createdAt)}
+        </p>
+      </div>
+    </div>
+  `).join('');
+
+  return `
+    <div class="toolbar">
+      <div class="tabs">
+        <button class="${state.tab==='all'?'active':''}" data-tab="all">All albums</button>
+        <button class="${state.tab==='mine'?'active':''}" data-tab="mine">My albums</button>
+      </div>
+      <div class="searchsort">
+        <input class="search-input" id="searchInput" placeholder="Search albums" value="${escapeHtml(state.search)}" />
+        <select class="sort-select" id="sortSelect">
+          <option value="recent" ${state.sort==='recent'?'selected':''}>Recently active</option>
+          <option value="name" ${state.sort==='name'?'selected':''}>Name A–Z</option>
+          <option value="count" ${state.sort==='count'?'selected':''}>Most photos</option>
+        </select>
+      </div>
+    </div>
+    <div class="stats-line">${state.albums.length} album${state.albums.length===1?'':'s'} · <b>${totalPhotos}</b> photos stored · <b>~${fmtBytes(totalBytes)}</b> used · 15 GB limit per album</div>
+    <div class="albums-grid">
+      ${cards}
+      <button class="new-album" id="newAlbumBtn"><span class="plus">+</span><span>New album</span></button>
+    </div>
+  `;
+}
+
+function renderQueue(){
+  if(state.uploadQueue.length === 0) return '';
+  return `<div class="queue">` + state.uploadQueue.map(q => `
+    <div class="qrow">
+      <div class="qname mono">${escapeHtml(q.name)}</div>
+      <div class="qbar"><div style="width:${q.progress}%"></div></div>
+      <div class="qstatus">${q.status}</div>
+    </div>
+  `).join('') + `</div>`;
+}
+
+function renderContributorChips(){
+  const map = {};
+  state.currentIndex.forEach(p => { map[p.uploaderId] = map[p.uploaderId] || { name: p.uploader, count: 0, id: p.uploaderId }; map[p.uploaderId].count++; });
+  const contributors = Object.values(map);
+  if(contributors.length <= 1) return '';
+  return `
+    <div class="contributors">
+      <button class="chip ${state.photoFilterUploader==='all'?'active':''}" data-filter-uploader="all">All (${state.currentIndex.length})</button>
+      ${contributors.map(c => `
+        <button class="chip ${state.photoFilterUploader===c.id?'active':''}" data-filter-uploader="${c.id}">${escapeHtml(c.name)} (${c.count})</button>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderAlbumView(){
+  const photos = filteredCurrentPhotos();
+  const meta = state.currentAlbumMeta;
+  const canManage = state.activeProfile && meta && meta.ownerId === state.activeProfile.id;
+  const used = meta ? (meta.totalBytes||0) : 0;
+  const pct = Math.min(100, (used / ALBUM_CAP_BYTES) * 100);
+  const barClass = pct >= 100 ? 'full' : pct >= 85 ? 'warn' : '';
+  const isFull = used >= ALBUM_CAP_BYTES;
+
+  const frames = photos.map((p) => `
+    <div class="frame">
+      <button class="thumbbtn" data-open-lightbox="${p.id}"></button>
+      <img src="${p.thumb}" loading="lazy" />
+      <span class="fowner" style="background:${colorFor(p.uploaderId)}" title="${escapeHtml(p.uploader)}">${initials(p.uploader)}</span>
+    </div>
+  `).join('');
+
+  return `
+    <div class="album-header">
+      <div>
+        <h2>${escapeHtml((meta && meta.name) || '')} ${canManage ? `<button class="edit-title" id="renameAlbumBtn">✎</button>` : ''}</h2>
+        <div class="stat">Owned by ${escapeHtml((meta&&meta.ownerName)||'')} · ${meta?meta.count:0} photos</div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="pickFilesBtn">＋ Upload photos</button>
+        <button class="btn" id="downloadAllBtn" ${photos.length===0?'disabled':''}>
+          ${state.downloadingAll ? `Zipping… ${state.downloadProgress}%` : '⇩ Download all (.zip)'}
+        </button>
+      </div>
+    </div>
+
+    <div class="storagebar-wrap">
+      <div class="storagebar-label"><span>${fmtBytes(used)} of 15 GB used</span><span>${pct.toFixed(1)}%</span></div>
+      <div class="storagebar ${barClass}"><div style="width:${pct}%"></div></div>
+    </div>
+
+    ${isFull ? `<div class="cap-banner">This album has reached its 15 GB limit. Start a new album to keep uploading.</div>` : ''}
+
+    ${renderContributorChips()}
+
+    <div class="dropzone" id="dropzone">
+      Drag photos here, or <b>click Upload photos</b> above. Any number at once — each is compressed automatically before it's stored.
+      <input type="file" id="fileInput" multiple accept="image/*" />
+    </div>
+
+    ${renderQueue()}
+
+    ${photos.length === 0
+      ? `<div class="empty">No photos yet${state.photoFilterUploader!=='all' ? ' from this contributor' : ''}. <b>Upload the first batch</b> to get started.</div>`
+      : `<div class="sheet">${frames}</div>`
+    }
+
+    <div class="footnote">
+      Photos are compressed to ~2000px on the long edge at high JPEG quality — visually identical at normal viewing sizes,
+      at a fraction of the file size. Each album caps out at 15 GB; once full, start a new one. Only the album owner can
+      rename or delete it; anyone signed in can upload and download.
+    </div>
+  `;
+}
+
+function renderLightbox(){
+  if(!state.lightboxId) return '';
+  const photo = state.currentIndex.find(p => p.id === state.lightboxId);
+  if(!photo) return '';
+  const canDelete = state.activeProfile && (state.activeProfile.id === photo.uploaderId || (state.currentAlbumMeta && state.activeProfile.id === state.currentAlbumMeta.ownerId));
+  return `
+    <div class="overlay" id="overlay">
+      <button class="lb-close" id="lbClose">×</button>
+      <div class="lightbox">
+        <div class="lb-img-wrap"><img id="lbImg" src="${photo.thumb}" /></div>
+        <div class="lb-info">
+          <div class="meta">${avatarHtml(photo.uploader, colorFor(photo.uploaderId), 22)}uploaded by <b>${escapeHtml(photo.uploader)}</b> · ${timeAgo(photo.ts)}</div>
+          <div class="actions">
+            <button class="btn" id="lbDownload">⇩ Download</button>
+            ${canDelete ? `<button class="btn danger" id="lbDelete">Delete</button>` : ''}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderNewAlbumModal(){
+  if(!state.showNewAlbum) return '';
+  return `
+    <div class="overlay" id="newAlbumOverlay">
+      <div class="modal-form">
+        <h3>Name this album</h3>
+        <input type="text" id="newAlbumInput" placeholder="e.g. Foundation Day 2026" autofocus />
+        <div class="row">
+          <button class="btn" id="cancelNewAlbum">Cancel</button>
+          <button class="btn primary" id="confirmNewAlbum">Create</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderRenameModal(){
+  if(!state.renamingAlbumId) return '';
+  const meta = state.albums.find(a => a.id === state.renamingAlbumId);
+  if(!meta) return '';
+  return `
+    <div class="overlay" id="renameOverlay">
+      <div class="modal-form">
+        <h3>Rename album</h3>
+        <input type="text" id="renameInput" value="${escapeHtml(meta.name)}" autofocus />
+        <div class="row">
+          <button class="btn" id="cancelRename">Cancel</button>
+          <button class="btn primary" id="confirmRename">Save</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function render(){
+  if(!state.activeProfile){
+    app.innerHTML = `
+      <div class="topbar"><div class="brand"><h1>ISIP Archives</h1></div></div>
+      ${renderProfileGate()}
+    `;
+    bindGateEvents();
+    return;
+  }
+
+  app.innerHTML = `
+    <div class="topbar">
+      <div class="brand"><h1>ISIP Archives</h1></div>
+      <button class="profile-btn" id="profileBtn">
+        ${avatarHtml(state.activeProfile.name, state.activeProfile.color, 28)}
+        <span class="name">${escapeHtml(state.activeProfile.name)}</span>
+        <span class="caret">▾</span>
+      </button>
+      ${renderProfilePanel()}
+    </div>
+
+    ${state.view === 'album' ? `<div class="crumbs"><button id="backToAlbums">← All albums</button></div>` : ''}
+
+    ${state.view === 'albums' ? renderAlbumsView() : renderAlbumView()}
+    ${renderLightbox()}
+    ${renderNewAlbumModal()}
+    ${renderRenameModal()}
+    ${renderSwitchAuthModal()}
+    ${state.toast ? `<div class="toast">${escapeHtml(state.toast)}</div>` : ''}
+  `;
+  bindEvents();
+}
+
+function bindGateEvents(){
+  const nameInput = document.getElementById('gateNameInput');
+  const goContinue = async () => {
+    const val = (document.getElementById('gateNameInput').value || '').trim();
+    if(!val){ state.gate.error = 'Please enter your name.'; render(); return; }
+    const match = findMemberByName(val);
+    state.gate.name = val;
+    if(match){ state.gate.matchedMember = match; state.gate.step = 'password'; state.gate.error = ''; }
+    else{ state.gate.step = 'create'; state.gate.error = ''; }
+    render();
+  };
+  const gateContinueBtn = document.getElementById('gateContinueBtn');
+  if(gateContinueBtn) gateContinueBtn.addEventListener('click', goContinue);
+  if(nameInput) nameInput.addEventListener('keydown', e => { if(e.key==='Enter') goContinue(); });
+
+  const gateBackBtn = document.getElementById('gateBackBtn');
+  if(gateBackBtn) gateBackBtn.addEventListener('click', () => { state.gate = { step:'name', name: state.gate.name, error:'', matchedMember:null }; render(); });
+
+  const gateSignInBtn = document.getElementById('gateSignInBtn');
+  if(gateSignInBtn) gateSignInBtn.addEventListener('click', async () => {
+    const pw = document.getElementById('gatePasswordInput').value;
+    const hash = await hashPassword(pw);
+    if(hash === state.gate.matchedMember.passHash){
+      await setActiveProfile(state.gate.matchedMember);
+      state.gate = { step:'name', name:'', error:'', matchedMember:null };
+      await loadAlbums();
+      render();
+    } else { state.gate.error = 'Incorrect password.'; render(); }
+  });
+
+  const gateCreateBtn = document.getElementById('gateCreateBtn');
+  if(gateCreateBtn) gateCreateBtn.addEventListener('click', async () => {
+    const pw = document.getElementById('gateNewPasswordInput').value;
+    const cpw = document.getElementById('gateConfirmPasswordInput').value;
+    if(pw.length < 4){ state.gate.error = 'Password must be at least 4 characters.'; render(); return; }
+    if(pw !== cpw){ state.gate.error = 'Passwords do not match.'; render(); return; }
+    const hash = await hashPassword(pw);
+    const p = await createProfile(state.gate.name, hash);
+    await setActiveProfile(p);
+    state.gate = { step:'name', name:'', error:'', matchedMember:null };
+    await loadAlbums();
+    render();
+  });
+}
+
+function bindEvents(){
+  const profileBtn = document.getElementById('profileBtn');
+  if(profileBtn) profileBtn.addEventListener('click', (e) => { e.stopPropagation(); state.showProfilePanel = !state.showProfilePanel; state.showNewProfileForm = false; render(); });
+
+  document.querySelectorAll('[data-switch-profile]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = state.members.find(m => m.id === btn.getAttribute('data-switch-profile'));
+      if(!p) return;
+      if(state.activeProfile && p.id === state.activeProfile.id){ state.showProfilePanel = false; render(); return; }
+      state.switchTarget = { id: p.id, name: p.name, color: p.color, error: '' };
+      state.showProfilePanel = false;
+      render();
+      setTimeout(()=>{ const el=document.getElementById('switchPasswordInput'); el && el.focus(); }, 20);
+    });
+  });
+
+  const cancelSwitchBtn = document.getElementById('cancelSwitchBtn');
+  if(cancelSwitchBtn) cancelSwitchBtn.addEventListener('click', () => { state.switchTarget = null; render(); });
+  const confirmSwitchBtn = document.getElementById('confirmSwitchBtn');
+  if(confirmSwitchBtn) confirmSwitchBtn.addEventListener('click', async () => {
+    const pw = document.getElementById('switchPasswordInput').value;
+    const target = state.members.find(m => m.id === state.switchTarget.id);
+    const hash = await hashPassword(pw);
+    if(target && hash === target.passHash){
+      await setActiveProfile(target);
+      state.switchTarget = null;
+      render();
+    } else { state.switchTarget.error = 'Incorrect password.'; render(); }
+  });
+
+  const showNewProfileForm = document.getElementById('showNewProfileForm');
+  if(showNewProfileForm) showNewProfileForm.addEventListener('click', () => { state.showNewProfileForm = true; state.newProfileError = ''; render(); setTimeout(()=>{const el=document.getElementById('newProfileName'); el && el.focus();},20); });
+  const cancelNewProfile = document.getElementById('cancelNewProfile');
+  if(cancelNewProfile) cancelNewProfile.addEventListener('click', () => { state.showNewProfileForm = false; render(); });
+  const confirmNewProfile = document.getElementById('confirmNewProfile');
+  if(confirmNewProfile) confirmNewProfile.addEventListener('click', async () => {
+    const name = document.getElementById('newProfileName').value.trim();
+    const pw = document.getElementById('newProfilePassword').value;
+    if(!name){ state.newProfileError = 'Enter a name.'; render(); return; }
+    if(findMemberByName(name)){ state.newProfileError = 'That name is already taken.'; render(); return; }
+    if(pw.length < 4){ state.newProfileError = 'Password must be at least 4 characters.'; render(); return; }
+    const hash = await hashPassword(pw);
+    const p = await createProfile(name, hash);
+    await setActiveProfile(p);
+    state.showProfilePanel = false; state.showNewProfileForm = false; state.newProfileError = '';
+    render();
+  });
+
+  const signOutBtn = document.getElementById('signOutBtn');
+  if(signOutBtn) signOutBtn.addEventListener('click', () => signOut());
+
+  document.addEventListener('click', (e) => {
+    if(state.showProfilePanel && !e.target.closest('.profile-panel') && !e.target.closest('#profileBtn')){ state.showProfilePanel = false; render(); }
+  }, { once: true });
+
+  document.querySelectorAll('[data-tab]').forEach(btn => btn.addEventListener('click', () => { state.tab = btn.getAttribute('data-tab'); render(); }));
+  const searchInput = document.getElementById('searchInput');
+  if(searchInput){
+    searchInput.addEventListener('input', (e) => { state.search = e.target.value; render(); });
+    const pos = searchInput.value.length; searchInput.focus(); searchInput.setSelectionRange(pos,pos);
+  }
+  const sortSelect = document.getElementById('sortSelect');
+  if(sortSelect) sortSelect.addEventListener('change', (e) => { state.sort = e.target.value; render(); });
+
+  document.querySelectorAll('[data-toggle-menu]').forEach(btn => {
+    btn.addEventListener('click', (e) => { e.stopPropagation(); const id = btn.getAttribute('data-toggle-menu'); state.openCardMenu = state.openCardMenu === id ? null : id; render(); });
+  });
+  document.querySelectorAll('[data-open-album]').forEach(btn => {
+    btn.addEventListener('click', async () => { await loadAlbum(btn.getAttribute('data-open-album')); state.view = 'album'; render(); });
+  });
+  document.querySelectorAll('[data-rename-album]').forEach(btn => {
+    btn.addEventListener('click', () => { state.renamingAlbumId = btn.getAttribute('data-rename-album'); state.openCardMenu = null; render(); });
+  });
+  document.querySelectorAll('[data-delete-album]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-delete-album');
+      const meta = state.albums.find(a=>a.id===id);
+      if(confirm(`Delete "${meta.name}" and all its photos for everyone? This cannot be undone.`)){
+        await deleteAlbum(id); state.openCardMenu = null; render();
+      }
+    });
+  });
+
+  const newAlbumBtn = document.getElementById('newAlbumBtn');
+  if(newAlbumBtn) newAlbumBtn.addEventListener('click', () => { state.showNewAlbum = true; render(); setTimeout(()=>{const el=document.getElementById('newAlbumInput'); el && el.focus();},30); });
+  const cancelNewAlbum = document.getElementById('cancelNewAlbum');
+  if(cancelNewAlbum) cancelNewAlbum.addEventListener('click', () => { state.showNewAlbum = false; render(); });
+  const confirmNewAlbum = document.getElementById('confirmNewAlbum');
+  if(confirmNewAlbum) confirmNewAlbum.addEventListener('click', async () => {
+    const val = document.getElementById('newAlbumInput').value.trim();
+    if(!val) return;
+    const id = await createAlbum(val);
+    state.showNewAlbum = false;
+    await loadAlbum(id);
+    state.view = 'album';
+    render();
+  });
+
+  const cancelRename = document.getElementById('cancelRename');
+  if(cancelRename) cancelRename.addEventListener('click', () => { state.renamingAlbumId = null; render(); });
+  const confirmRename = document.getElementById('confirmRename');
+  if(confirmRename) confirmRename.addEventListener('click', async () => {
+    const val = document.getElementById('renameInput').value.trim();
+    if(!val) return;
+    await renameAlbum(state.renamingAlbumId, val);
+    state.renamingAlbumId = null;
+    render();
+  });
+
+  const backToAlbums = document.getElementById('backToAlbums');
+  if(backToAlbums) backToAlbums.addEventListener('click', async () => { await loadAlbums(); state.view = 'albums'; render(); });
+
+  const pickFilesBtn = document.getElementById('pickFilesBtn');
+  const fileInput = document.getElementById('fileInput');
+  if(pickFilesBtn) pickFilesBtn.addEventListener('click', () => fileInput.click());
+  if(fileInput) fileInput.addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files);
+    if(files.length) await addPhotosToAlbum(state.currentAlbumId, files);
+    fileInput.value = '';
+  });
+
+  const dropzone = document.getElementById('dropzone');
+  if(dropzone){
+    ['dragenter','dragover'].forEach(evt => dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.add('drag'); }));
+    ['dragleave','drop'].forEach(evt => dropzone.addEventListener(evt, e => { e.preventDefault(); dropzone.classList.remove('drag'); }));
+    dropzone.addEventListener('drop', async e => {
+      const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+      if(files.length) await addPhotosToAlbum(state.currentAlbumId, files);
+    });
+  }
+
+  const downloadAllBtn = document.getElementById('downloadAllBtn');
+  if(downloadAllBtn) downloadAllBtn.addEventListener('click', () => { if(!state.downloadingAll) downloadAllAsZip(); });
+
+  document.querySelectorAll('[data-filter-uploader]').forEach(btn => {
+    btn.addEventListener('click', () => { state.photoFilterUploader = btn.getAttribute('data-filter-uploader'); render(); });
+  });
+
+  document.querySelectorAll('[data-open-lightbox]').forEach(btn => {
+    btn.addEventListener('click', () => { state.lightboxId = btn.getAttribute('data-open-lightbox'); render(); });
+  });
+  const lbClose = document.getElementById('lbClose');
+  const overlay = document.getElementById('overlay');
+  if(lbClose) lbClose.addEventListener('click', () => { state.lightboxId = null; render(); });
+  if(overlay) overlay.addEventListener('click', (e) => { if(e.target === overlay){ state.lightboxId = null; render(); } });
+  const lbDownload = document.getElementById('lbDownload');
+  if(lbDownload) lbDownload.addEventListener('click', () => { const photo = state.currentIndex.find(p => p.id === state.lightboxId); if(photo) downloadPhoto(photo); });
+  const lbDelete = document.getElementById('lbDelete');
+  if(lbDelete) lbDelete.addEventListener('click', () => { if(confirm('Delete this photo for everyone? This cannot be undone.')) deletePhoto(state.currentAlbumId, state.lightboxId); });
+
+  const renameAlbumBtn = document.getElementById('renameAlbumBtn');
+  if(renameAlbumBtn) renameAlbumBtn.addEventListener('click', () => { state.renamingAlbumId = state.currentAlbumId; render(); });
+}
+
+// ---------- init ----------
+(async function init(){
+  await loadMembers();
+  await ensureActiveProfile();
+  await loadAlbums();
+  render();
+})();
+</script>
+</body>
+</html>
